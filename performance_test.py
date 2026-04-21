@@ -6,8 +6,7 @@ from typing import List, Dict, Any
 import numpy as np
 import cv2
 
-from shape_detector import ShapeDetector
-from batch_processor import BatchProcessor
+from shape_detector import ShapeDetector, BatchProcessor
 
 
 def generate_test_image(shape_type: str, size: int = 200) -> np.ndarray:

@@ -3,8 +3,7 @@ import os
 import json
 from typing import List, Dict, Any
 
-from shape_detector import ShapeDetector
-from batch_processor import BatchProcessor
+from shape_detector import ShapeDetector, BatchProcessor
 
 
 def parse_args():
