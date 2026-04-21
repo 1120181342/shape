@@ -1,14 +1,40 @@
 import os
 import time
 import glob
+import sys
 import multiprocessing as mp
 from typing import List, Dict, Any, Callable, Optional
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from tqdm import tqdm
 import cv2
 import numpy as np
 
 from shape_detector import ShapeDetector, ShapeResult
+
+
+class SimpleProgress:
+    def __init__(self, total: int, desc: str = "Processing"):
+        self.total = total
+        self.desc = desc
+        self.current = 0
+        self._print_progress()
+
+    def update(self, n: int = 1):
+        self.current += n
+        self._print_progress()
+
+    def _print_progress(self):
+        percent = (self.current / self.total) * 100
+        bar_length = 30
+        filled_length = int(bar_length * self.current // self.total)
+        bar = '█' * filled_length + '-' * (bar_length - filled_length)
+        sys.stdout.write(f'\r{self.desc}: |{bar}| {percent:.1f}% ({self.current}/{self.total})')
+        sys.stdout.flush()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        print()
 
 
 class BatchProcessor:
@@ -75,12 +101,9 @@ class BatchProcessor:
         total_time_ms = 0
         slow_images = []
         
-        if show_progress:
-            iterator = tqdm(image_paths, desc="Processing images")
-        else:
-            iterator = image_paths
+        progress = SimpleProgress(len(image_paths), desc="Processing images") if show_progress else None
         
-        for image_path in iterator:
+        for image_path in image_paths:
             result = self.process_single_image(image_path)
             results.append(result)
             total_time_ms += result['processing_time_ms']
@@ -93,6 +116,12 @@ class BatchProcessor:
             
             if callback:
                 callback(result)
+            
+            if progress:
+                progress.update()
+        
+        if progress:
+            progress.__exit__(None, None, None)
         
         self._print_statistics(results, total_time_ms, slow_images)
         
@@ -120,12 +149,9 @@ class BatchProcessor:
                 for path in image_paths
             }
             
-            if show_progress:
-                futures_iter = tqdm(as_completed(futures), total=len(futures), desc="Processing images")
-            else:
-                futures_iter = as_completed(futures)
+            progress = SimpleProgress(len(futures), desc="Processing images") if show_progress else None
             
-            for future in futures_iter:
+            for future in as_completed(futures):
                 result = future.result()
                 results.append(result)
                 total_time_ms += result['processing_time_ms']
@@ -135,6 +161,12 @@ class BatchProcessor:
                         'path': result['path'],
                         'time_ms': result['processing_time_ms']
                     })
+                
+                if progress:
+                    progress.update()
+        
+        if progress:
+            progress.__exit__(None, None, None)
         
         self._print_statistics(results, total_time_ms, slow_images)
         
